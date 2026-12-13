@@ -1,0 +1,8 @@
+# CPU (default, termasuk laptop tanpa NVIDIA).
+# Jika laptop punya NVIDIA: ganti baris rembg di bawah dengan rembg[gpu,cli]
+fastapi
+uvicorn[standard]
+python-multipart
+psutil
+Pillow
+rembg[cpu,cli]

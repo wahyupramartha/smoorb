@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SMOORB — Hapus background dari komputermu</title>
+<link rel="icon" type="image/jpeg" href="/static/favicon.jpeg">
+<link rel="stylesheet" href="/static/style.css?v=20261213j">
+</head>
+<body>
+<main class="container">
+  <header>
+    <div>
+      <h1><img class="logo" src="/static/Logo%20SMOORB.png" alt="SMOORB"></h1>
+      <p class="brand-expansion">Smooth Mask Object &amp; Outline Remove Background</p>
+      <p class="tagline">Hapus background dari komputermu.</p>
+    </div>
+    <span id="deviceBadge" class="badge" title="Backend inference">memeriksa perangkat…</span>
+  </header>
+
+  <section id="dropzone" tabindex="0" aria-label="Unggah gambar">
+    <svg class="icon-big" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+    <p><strong>Tarik &amp; letakkan gambar di sini</strong><br>atau klik untuk memilih (bisa banyak), atau tempel (Ctrl+V)</p>
+    <input type="file" id="fileInput" accept="image/*" multiple hidden>
+  </section>
+
+  <section id="filesSection" class="card" hidden>
+    <h2>Files <span id="filesCount"></span></h2>
+    <div id="filesList" class="queue-grid"></div>
+  </section>
+
+  <section id="queueSection" class="card" hidden>
+    <h2>Antrian <span id="queueCount"></span></h2>
+    <div id="queueList" class="queue-grid"></div>
+    <div class="controls">
+      <label>Model
+        <select id="modelSelect">
+          <option value="cepat">Cepat (u2netp)</option>
+          <option value="seimbang" selected>Seimbang (ISNet)</option>
+          <option value="hd">HD sangat lambat (BiRefNet Lite)</option>
+          <option value="portrait">Portrait (BiRefNet Portrait)</option>
+          <option value="general">Umum (BiRefNet General)</option>
+        </select>
+      </label>
+      <label class="check">
+        <input type="checkbox" id="alphaToggle">
+        Tepi halus HD (alpha matting, lambat)
+      </label>
+      <label class="check">
+        <input type="checkbox" id="autoCropToggle" checked>
+        Crop otomatis hasil ke objek (buang tepi transparan)
+      </label>
+    </div>
+    <div class="row">
+      <button id="btnProcess" class="btn-primary" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        <span id="btnProcessText">Proses</span>
+        <span id="spinner" class="spinner" hidden></span>
+      </button>
+      <button id="btnStop" type="button" class="btn-ghost" hidden>Berhenti</button>
+      <button id="btnClearQueue" type="button" class="btn-ghost">Bersihkan Antrian</button>
+    </div>
+  </section>
+
+  <section id="progressWrap" class="progress-wrap" hidden aria-live="polite">
+    <div class="progress-head">
+      <span id="progressLabel">Memproses…</span>
+      <span id="progressPct" class="progress-pct">0%</span>
+    </div>
+    <div class="progress-track">
+      <div id="progressBar" class="progress-fill"></div>
+    </div>
+    <div class="progress-sub">
+      <span id="progressStage"></span>
+      <span id="progressFiles"></span>
+    </div>
+  </section>
+
+  <section id="monitorPanel" class="card monitor">
+    <div class="monitor-head">
+      <h2>Monitor Perangkat</h2>
+      <button id="monitorToggle" type="button" class="btn-ghost monitor-toggle" title="Sembunyikan/tampilkan grafik">▾</button>
+    </div>
+    <div id="monitorBody">
+      <canvas id="monitorChart" width="800" height="180"></canvas>
+      <div class="monitor-chips">
+        <span class="chip chip-cpu" id="chipCpu">CPU —</span>
+        <span class="chip chip-ram" id="chipRam">RAM —</span>
+        <span class="chip" id="chipProc">Proses —</span>
+        <span class="chip" id="chipFreq">CPU GHz —</span>
+        <span class="chip chip-gpu" id="chipGpu">GPU —</span>
+      </div>
+    </div>
+  </section>
+
+  <p id="statusText" class="status" role="status" aria-live="polite"></p>
+  <p id="errorBox" class="error" hidden></p>
+
+  <section id="resultSection" class="card" hidden>
+    <div class="toolbar-results">
+      <h2>Hasil <span id="resultCount"></span></h2>
+      <label class="select-all">
+        <input type="checkbox" id="selectAllCheckbox">
+        Pilih Semua <span id="selectedCount" class="meta-inline"></span>
+      </label>
+      <button id="btnDownloadSelected" type="button" class="btn-primary" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span id="btnDownloadSelectedText">Download Terpilih</span>
+      </button>
+    </div>
+    <div id="resultGrid" class="cards"></div>
+    <div class="row" style="margin-top:16px">
+      <button id="btnReset" type="button" class="btn-ghost" title="Hasil dibersihkan — semua file di panel Files tetap ada dan bisa diproses ulang">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+        <span>Ulangi Semua</span>
+      </button>
+    </div>
+  </section>
+
+  <footer>© 2026 SMOORB. Created by I Gede Wahyu Pramartha</footer>
+</main>
+
+<div id="cropModal" class="lightbox" hidden>
+  <div class="crop-dialog">
+    <h3>Crop — <span id="cropTitle"></span></h3>
+    <div class="crop-presets" id="cropPresets">
+      <button type="button" data-ratio="" class="swatch active">Bebas</button>
+      <button type="button" data-ratio="1" class="swatch">1:1</button>
+      <button type="button" data-ratio="4/3" class="swatch">4:3</button>
+      <button type="button" data-ratio="3/2" class="swatch">3:2</button>
+      <button type="button" data-ratio="16/9" class="swatch">16:9</button>
+      <button type="button" data-ratio="3/4" class="swatch">3:4</button>
+      <button type="button" data-ratio="2/3" class="swatch">2:3</button>
+      <button type="button" data-ratio="9/16" class="swatch">9:16</button>
+    </div>
+    <div class="crop-size">
+      <div class="size-row">
+        <span>Ukuran cm:</span>
+        <input id="cropCmW" type="number" min="0.1" step="0.1" value="4"> ×
+        <input id="cropCmH" type="number" min="0.1" step="0.1" value="3"> cm
+        <select id="cropDpi" title="DPI untuk konversi cm ke piksel">
+          <option value="300" selected>300 DPI</option>
+          <option value="150">150 DPI</option>
+          <option value="96">96 DPI</option>
+          <option value="72">72 DPI</option>
+        </select>
+        <button id="cropUseCm" type="button" class="btn-ghost size-btn">Pakai</button>
+      </div>
+      <div class="size-row">
+        <span>Ukuran px:</span>
+        <input id="cropPxW" type="number" min="1" step="1" value="800"> ×
+        <input id="cropPxH" type="number" min="1" step="1" value="600"> px
+        <button id="cropUsePx" type="button" class="btn-ghost size-btn">Pakai</button>
+      </div>
+      <div class="size-presets" id="cropSizePresets">
+        <button type="button" class="swatch" data-cm="4x3">4×3 cm</button>
+        <button type="button" class="swatch" data-cm="3x4">3×4 cm</button>
+        <button type="button" class="swatch" data-cm="4x6">4×6 cm</button>
+        <button type="button" class="swatch" data-cm="6x4">6×4 cm</button>
+        <button type="button" class="swatch" data-cm="10x15">10×15 cm</button>
+        <button type="button" class="swatch" data-cm="15x10">15×10 cm</button>
+      </div>
+    </div>
+    <div id="cropStage" class="crop-stage">
+      <img id="cropImg" alt="Gambar untuk dicrop">
+      <div id="cropBox" class="crop-box" hidden><span class="crop-handle"></span></div>
+    </div>
+    <p id="cropDims" class="meta"></p>
+    <div class="row">
+      <button id="cropApply" type="button" class="btn-primary">Terapkan Crop</button>
+      <button id="cropRemove" type="button" class="btn-ghost">Hapus Crop</button>
+      <button id="cropCancel" type="button" class="btn-ghost">Batal</button>
+    </div>
+  </div>
+</div>
+
+<div id="lightbox" class="lightbox" hidden>
+  <button id="lbClose" type="button" class="lb-btn" aria-label="Tutup">✕</button>
+  <button id="lbPrev" type="button" class="lb-btn lb-nav left" aria-label="Sebelumnya">‹</button>
+  <figure>
+    <div id="lbWrap" class="lb-wrap checker"><img id="lbImg" alt="Hasil ukuran penuh"></div>
+    <figcaption id="lbMeta"></figcaption>
+    <div class="row">
+      <button id="lbDownload" type="button" class="btn-primary">⬇ Download PNG latar ini</button>
+      <button id="lbToggleSelect" type="button" class="btn-ghost">Pilih kartu ini</button>
+    </div>
+  </figure>
+  <button id="lbNext" type="button" class="lb-btn lb-nav right" aria-label="Berikutnya">›</button>
+</div>
+
+<script src="/static/jszip.min.js?v=20261213c"></script>
+<script src="/static/app.js?v=20261213d"></script>
+</body>
+</html>
